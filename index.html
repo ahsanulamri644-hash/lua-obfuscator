@@ -340,7 +340,7 @@
 
       <div class="brand-field">
         <label for="brand">Watermark / branding</label>
-        <input id="brand" type="text" value="RAY" maxlength="20" spellcheck="false" placeholder="Nama kamu (mis. RAY)">
+        <input id="brand" type="text" value="RF - Anomali48 Studio" maxlength="40" spellcheck="false" placeholder="Nama / studio kamu">
       </div>
 
       <button class="run" onclick="run()">
@@ -779,9 +779,22 @@
   function buildHeader(brand){
     brand = (brand || "").replace(/\]\]/g,"").trim();
     if(!brand) return "--[[ Diproteksi dengan Lua Obfuscator ]]";
+    const up = brand.toUpperCase();
+    const canBanner = brand.length <= 8 && [...up].every(c => BANNER_FONT[c]);
     let s = "--[[\n";
-    for(const line of asciiBanner(brand)) s += "    " + line + "\n";
-    s += "\n    Diproteksi oleh " + brand.toUpperCase() + "\n";
+    if(canBanner){
+      for(const line of asciiBanner(brand)) s += "    " + line + "\n";
+      s += "\n    Diproteksi oleh " + up + "\n";
+    } else {
+      const w = brand.length + 6;
+      const bar = "═".repeat(w);
+      const pad = w - brand.length, left = Math.floor(pad/2);
+      const mid = " ".repeat(left) + brand + " ".repeat(pad - left);
+      s += "    ╔" + bar + "╗\n";
+      s += "    ║" + mid + "║\n";
+      s += "    ╚" + bar + "╝\n";
+      s += "\n    Diproteksi oleh " + brand + "\n";
+    }
     s += "    Dibuat dengan Lua Obfuscator\n";
     s += "]]";
     return s;
