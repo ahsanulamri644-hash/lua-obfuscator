@@ -185,6 +185,18 @@
   .switch input:checked + .track::after{transform:translateX(17px);background:#fff}
   .switch input:focus-visible + .track{box-shadow:0 0 0 4px var(--accent-lo)}
 
+  /* ---------- branding field ---------- */
+  .brand-field{display:flex;flex-direction:column;gap:7px;margin:0 0 16px}
+  .brand-field label{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:-0.005em}
+  .brand-field input{
+    font-family:var(--font);font-size:13.5px;color:var(--text);
+    background:#0a0a0d;border:1px solid var(--line);border-radius:10px;
+    padding:11px 13px;outline:none;letter-spacing:.01em;
+    transition:border-color .2s var(--ease), box-shadow .2s var(--ease);
+  }
+  .brand-field input::placeholder{color:var(--faint)}
+  .brand-field input:focus{border-color:rgba(16,185,129,.5);box-shadow:0 0 0 4px var(--accent-lo)}
+
   /* ---------- primary action ---------- */
   .run{
     -webkit-appearance:none;appearance:none;cursor:pointer;width:100%;
@@ -324,6 +336,11 @@
           <input type="checkbox" id="opt-min" class="sr" checked>
           <span class="track" aria-hidden="true"></span>
         </label>
+      </div>
+
+      <div class="brand-field">
+        <label for="brand">Watermark / branding</label>
+        <input id="brand" type="text" value="RAY" maxlength="20" spellcheck="false" placeholder="Nama kamu (mis. RAY)">
       </div>
 
       <button class="run" onclick="run()">
@@ -617,6 +634,7 @@
     const renameVars = opts.renameLocals !== false;
     const minify     = opts.minify !== false;
     const header     = opts.header !== false;
+    const brandName  = (opts.brandName !== undefined ? opts.brandName : "").toString();
 
     const seed = (opts.seed|0) || Math.floor(Math.random()*2147483647)+1;
     const rng = makeRng(seed);
@@ -698,7 +716,7 @@
     let result = prefix + body;
 
     if(header){
-      result = "--[[ Diproteksi oleh Lua Obfuscator (berjalan di browser) ]]\n" + result;
+      result = buildHeader(brandName) + "\n" + result;
     }
 
     return { code: result, seed, stats: {
@@ -708,6 +726,65 @@
       strings: toks.filter(t=>t.t==="string").length,
       renamed: renameMap ? renameMap.size : 0
     }};
+  }
+
+  // ---------- ASCII banner untuk branding ----------
+  const BANNER_FONT = {
+    "A":[" ███ ","█   █","█████","█   █","█   █"],
+    "B":["████ ","█   █","████ ","█   █","████ "],
+    "C":[" ████","█    ","█    ","█    "," ████"],
+    "D":["████ ","█   █","█   █","█   █","████ "],
+    "E":["█████","█    ","████ ","█    ","█████"],
+    "F":["█████","█    ","████ ","█    ","█    "],
+    "G":[" ████","█    ","█  ██","█   █"," ████"],
+    "H":["█   █","█   █","█████","█   █","█   █"],
+    "I":["█████","  █  ","  █  ","  █  ","█████"],
+    "J":["█████","   █ ","   █ ","█  █ "," ██  "],
+    "K":["█   █","█  █ ","███  ","█  █ ","█   █"],
+    "L":["█    ","█    ","█    ","█    ","█████"],
+    "M":["█   █","██ ██","█ █ █","█   █","█   █"],
+    "N":["█   █","██  █","█ █ █","█  ██","█   █"],
+    "O":[" ███ ","█   █","█   █","█   █"," ███ "],
+    "P":["████ ","█   █","████ ","█    ","█    "],
+    "Q":[" ███ ","█   █","█ █ █","█  █ "," ██ █"],
+    "R":["████ ","█   █","████ ","█  █ ","█   █"],
+    "S":[" ████","█    "," ███ ","    █","████ "],
+    "T":["█████","  █  ","  █  ","  █  ","  █  "],
+    "U":["█   █","█   █","█   █","█   █"," ███ "],
+    "V":["█   █","█   █","█   █"," █ █ ","  █  "],
+    "W":["█   █","█   █","█ █ █","██ ██","█   █"],
+    "X":["█   █"," █ █ ","  █  "," █ █ ","█   █"],
+    "Y":["█   █"," █ █ ","  █  ","  █  ","  █  "],
+    "Z":["█████","   █ ","  █  "," █   ","█████"],
+    "0":[" ███ ","█  ██","█ █ █","██  █"," ███ "],
+    "1":["  █  "," ██  ","  █  ","  █  ","█████"],
+    "2":[" ███ ","█   █","  ██ "," █   ","█████"],
+    "3":["████ ","    █"," ███ ","    █","████ "],
+    "4":["█   █","█   █","█████","    █","    █"],
+    "5":["█████","█    ","████ ","    █","████ "],
+    "6":[" ███ ","█    ","████ ","█   █"," ███ "],
+    "7":["█████","   █ ","  █  "," █   ","█    "],
+    "8":[" ███ ","█   █"," ███ ","█   █"," ███ "],
+    "9":[" ███ ","█   █"," ████","    █"," ███ "],
+    " ":["     ","     ","     ","     ","     "]
+  };
+  function asciiBanner(text){
+    const rows = ["","","","",""];
+    for(const ch of text.toUpperCase()){
+      const g = BANNER_FONT[ch] || BANNER_FONT[" "];
+      for(let r=0;r<5;r++) rows[r] += g[r] + "  ";
+    }
+    return rows.map(r => r.replace(/\s+$/,""));
+  }
+  function buildHeader(brand){
+    brand = (brand || "").replace(/\]\]/g,"").trim();
+    if(!brand) return "--[[ Diproteksi dengan Lua Obfuscator ]]";
+    let s = "--[[\n";
+    for(const line of asciiBanner(brand)) s += "    " + line + "\n";
+    s += "\n    Diproteksi oleh " + brand.toUpperCase() + "\n";
+    s += "    Dibuat dengan Lua Obfuscator\n";
+    s += "]]";
+    return s;
   }
 
   // ---------- encode bytes -> lua string literal ----------
@@ -933,7 +1010,8 @@ end)`;
       obfuscateNumbers: $("opt-num").checked,
       renameLocals: $("opt-rename").checked,
       minify: $("opt-min").checked,
-      header: true
+      header: true,
+      brandName: $("brand").value
     };
     try{
       const t0 = performance.now();
