@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lua Obfuscator</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.1.1/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.1.1/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.1.1/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.1.1/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.1.1/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.1.1/500.css">
+<style>
+  :root{
+    --bg:#08080a;
+    --bg-soft:#0c0c0f;
+    --surface:#121216;
+    --surface-2:#17171c;
+    --surface-3:#1d1d23;
+    --line:rgba(255,255,255,.06);
+    --line-2:rgba(255,255,255,.10);
+    --line-3:rgba(255,255,255,.16);
+    --text:#f5f5f6;
+    --muted:#a0a0ab;
+    --subtle:#6e6e78;
+    --faint:#4a4a52;
+    --accent:#10b981;
+    --accent-hi:#34d399;
+    --accent-lo:rgba(16,185,129,.12);
+    --accent-glow:rgba(16,185,129,.22);
+    --warn:#f5b454;
+    --warn-lo:rgba(245,180,84,.12);
+    --radius:16px;
+    --radius-sm:11px;
+    --ease:cubic-bezier(.2,.7,.2,1);
+    --font:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --mono:'JetBrains Mono','SF Mono',ui-monospace,'Cascadia Code',Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    font-family:var(--font);
+    color:var(--text);
+    background:var(--bg);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    letter-spacing:-0.006em;
+    min-height:100vh;
+  }
+  /* subtle ambient glow, very restrained */
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+    background:
+      radial-gradient(900px 480px at 78% -8%, rgba(16,185,129,.05), transparent 60%),
+      radial-gradient(760px 520px at -6% 108%, rgba(255,255,255,.025), transparent 55%);
+  }
+  .wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:64px 32px 72px}
+  @media(max-width:760px){ .wrap{padding:40px 20px 56px} }
+
+  /* ---------- header ---------- */
+  .top{display:flex;align-items:center;gap:14px;margin-bottom:40px}
+  .mark{
+    width:40px;height:40px;border-radius:12px;flex:none;
+    background:linear-gradient(150deg,#1c1c22,#101014);
+    border:1px solid var(--line-2);
+    display:flex;align-items:center;justify-content:center;color:var(--accent);
+    box-shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.4);
+  }
+  .brand{display:flex;flex-direction:column;gap:2px}
+  .kicker{
+    font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--subtle);
+  }
+  .brand h1{margin:0;font-size:18px;font-weight:600;letter-spacing:-0.01em}
+
+  .hero{max-width:640px;margin-bottom:44px}
+  .hero h2{
+    margin:0 0 14px;font-size:38px;line-height:1.08;font-weight:700;letter-spacing:-0.03em;
+    background:linear-gradient(180deg,#ffffff,#c8c8d0);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  @media(max-width:760px){ .hero h2{font-size:28px} }
+  .hero p{margin:0;font-size:15.5px;line-height:1.6;color:var(--muted);max-width:560px}
+  .hero code{
+    font-family:var(--mono);font-size:13px;color:var(--text);
+    background:var(--surface-2);border:1px solid var(--line);padding:1px 6px;border-radius:6px;
+  }
+
+  /* ---------- grid ---------- */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  @media(max-width:880px){ .grid{grid-template-columns:1fr;gap:20px} }
+
+  .panel{
+    background:linear-gradient(180deg,var(--surface),var(--bg-soft));
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:24px;
+    box-shadow:0 1px 0 rgba(255,255,255,.03) inset, 0 20px 50px -24px rgba(0,0,0,.7);
+  }
+
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+  .panel-title{display:flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;letter-spacing:-0.01em}
+  .panel-title .ico{color:var(--subtle);display:flex}
+  .tag{
+    font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--subtle);background:var(--surface-2);border:1px solid var(--line);
+    padding:3px 9px;border-radius:999px;
+  }
+  .tag.ok{color:var(--accent);background:var(--accent-lo);border-color:rgba(16,185,129,.2)}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+  .btn{
+    -webkit-appearance:none;appearance:none;cursor:pointer;
+    display:inline-flex;align-items:center;gap:7px;
+    font-family:var(--font);font-size:12.5px;font-weight:500;letter-spacing:-0.005em;
+    color:var(--muted);
+    background:var(--surface-2);
+    border:1px solid var(--line);
+    padding:8px 12px;border-radius:10px;
+    transition:transform .18s var(--ease), background .18s var(--ease), border-color .18s var(--ease), color .18s var(--ease), box-shadow .18s var(--ease);
+  }
+  .btn .ico{display:flex;color:var(--subtle);transition:color .18s var(--ease)}
+  .btn:hover{color:var(--text);background:var(--surface-3);border-color:var(--line-3);transform:translateY(-1px)}
+  .btn:hover .ico{color:var(--muted)}
+  .btn:active{transform:translateY(0)}
+  .btn:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-lo);border-color:var(--accent)}
+
+  /* ---------- editor ---------- */
+  .editor{
+    position:relative;border:1px solid var(--line);border-radius:var(--radius-sm);
+    background:#0a0a0d;overflow:hidden;
+    transition:border-color .2s var(--ease), box-shadow .2s var(--ease);
+  }
+  .editor:focus-within{border-color:rgba(16,185,129,.5);box-shadow:0 0 0 4px var(--accent-lo)}
+  .editor.out:focus-within{border-color:var(--line-3);box-shadow:none}
+  textarea{
+    display:block;width:100%;height:388px;
+    background:transparent;color:#e6e6ea;border:0;outline:none;resize:vertical;
+    font-family:var(--mono);font-size:12.5px;line-height:1.65;
+    padding:16px;white-space:pre;overflow:auto;
+    letter-spacing:0;
+  }
+  textarea::placeholder{color:var(--faint)}
+  textarea[readonly]{color:#7fd9ad}
+  /* refined scrollbars */
+  textarea::-webkit-scrollbar{width:11px;height:11px}
+  textarea::-webkit-scrollbar-thumb{background:var(--line-3);border-radius:999px;border:3px solid transparent;background-clip:padding-box}
+  textarea::-webkit-scrollbar-thumb:hover{background:var(--subtle);background-clip:padding-box;border:3px solid transparent}
+
+  .meta{display:flex;align-items:center;justify-content:space-between;margin-top:11px;min-height:18px}
+  .count{font-size:11.5px;color:var(--subtle);font-variant-numeric:tabular-nums}
+
+  /* ---------- options ---------- */
+  .options{display:flex;flex-direction:column;margin:22px 0 20px;border-top:1px solid var(--line)}
+  .switch{
+    display:flex;align-items:center;gap:16px;padding:14px 2px;
+    border-bottom:1px solid var(--line);cursor:pointer;
+    transition:padding-left .2s var(--ease);
+  }
+  .switch:hover{padding-left:6px}
+  .switch-info{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+  .switch-title{font-size:13.5px;font-weight:500;letter-spacing:-0.01em;display:flex;align-items:center;gap:8px}
+  .switch-desc{font-size:12px;color:var(--subtle);line-height:1.45}
+  .mini{
+    font-size:9.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--warn);background:var(--warn-lo);border:1px solid rgba(245,180,84,.22);
+    padding:2px 7px;border-radius:999px;
+  }
+  .sr{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+  .track{
+    position:relative;flex:none;width:40px;height:23px;border-radius:999px;
+    background:var(--surface-3);border:1px solid var(--line-2);
+    transition:background .22s var(--ease), border-color .22s var(--ease);
+  }
+  .track::after{
+    content:"";position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;
+    background:#8a8a94;
+    transition:transform .24s var(--ease), background .22s var(--ease);
+    box-shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+  .switch input:checked + .track{background:var(--accent);border-color:transparent}
+  .switch input:checked + .track::after{transform:translateX(17px);background:#fff}
+  .switch input:focus-visible + .track{box-shadow:0 0 0 4px var(--accent-lo)}
+
+  /* ---------- primary action ---------- */
+  .run{
+    -webkit-appearance:none;appearance:none;cursor:pointer;width:100%;
+    display:inline-flex;align-items:center;justify-content:center;gap:9px;
+    font-family:var(--font);font-size:14.5px;font-weight:600;letter-spacing:-0.01em;color:#04120c;
+    background:linear-gradient(180deg,var(--accent-hi),var(--accent));
+    border:0;border-radius:12px;padding:14px 20px;
+    box-shadow:0 1px 0 rgba(255,255,255,.25) inset, 0 10px 28px -10px var(--accent-glow);
+    transition:transform .18s var(--ease), box-shadow .22s var(--ease), filter .18s var(--ease);
+  }
+  .run:hover{transform:translateY(-1px);filter:brightness(1.04);box-shadow:0 1px 0 rgba(255,255,255,.3) inset, 0 16px 40px -12px var(--accent-glow)}
+  .run:active{transform:translateY(0) scale(.995)}
+  .run:focus-visible{outline:none;box-shadow:0 0 0 4px var(--accent-lo), 0 10px 28px -10px var(--accent-glow)}
+
+  /* ---------- stats ---------- */
+  .stats{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:14px;font-size:12px;color:var(--subtle);min-height:16px}
+  .stats b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+  .stats .err{color:#ff9f9f}
+
+  /* ---------- note ---------- */
+  .note{
+    margin-top:28px;display:grid;grid-template-columns:auto 1fr;gap:16px;
+    background:linear-gradient(180deg,var(--surface),var(--bg-soft));
+    border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px;
+  }
+  .note .badge{
+    width:34px;height:34px;border-radius:10px;flex:none;
+    background:var(--warn-lo);border:1px solid rgba(245,180,84,.22);
+    color:var(--warn);display:flex;align-items:center;justify-content:center;
+  }
+  .note h3{margin:0 0 10px;font-size:13.5px;font-weight:600;letter-spacing:-0.01em}
+  .note ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
+  .note li{font-size:12.8px;line-height:1.6;color:var(--muted);padding-left:16px;position:relative}
+  .note li::before{content:"";position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:50%;background:var(--faint)}
+  .note li b{color:var(--text);font-weight:600}
+  .note code{font-family:var(--mono);font-size:11.5px;color:var(--accent-hi);background:var(--accent-lo);padding:1px 6px;border-radius:6px}
+  @media(max-width:560px){ .note{grid-template-columns:1fr} .note .badge{display:none} }
+
+  footer{margin-top:40px;text-align:center;font-size:12px;color:var(--faint);letter-spacing:.01em}
+
+  /* ---------- toast ---------- */
+  .toast{
+    position:fixed;bottom:28px;left:50%;z-index:60;
+    transform:translateX(-50%) translateY(14px);opacity:0;pointer-events:none;
+    background:var(--surface-3);border:1px solid var(--line-3);color:var(--text);
+    padding:11px 18px;border-radius:12px;font-size:13px;font-weight:500;
+    box-shadow:0 20px 50px -16px rgba(0,0,0,.8);
+    transition:opacity .26s var(--ease), transform .26s var(--ease);
+    display:flex;align-items:center;gap:9px;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent-glow)}
+
+  /* entrance */
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+  .anim{animation:rise .5s var(--ease) both}
+  .anim.d1{animation-delay:.05s}
+  .anim.d2{animation-delay:.1s}
+  .anim.d3{animation-delay:.16s}
+  @media(prefers-reduced-motion:reduce){ .anim{animation:none} * {transition:none!important} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top anim">
+    <div class="mark" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+    </div>
+    <div class="brand">
+      <span class="kicker">Keamanan Skrip</span>
+      <h1>Lua Obfuscator</h1>
+    </div>
+  </div>
+
+  <div class="hero anim d1">
+    <h2>Lindungi skrip Lua&nbsp;&amp;&nbsp;Luau kamu.</h2>
+    <p>Enkripsi, acak, dan samarkan kode langsung di browser. Tanpa <code>loadstring</code>, tanpa server — skrip tidak pernah meninggalkan perangkatmu.</p>
+  </div>
+
+  <div class="grid">
+
+    <!-- INPUT -->
+    <section class="panel anim d2">
+      <div class="panel-head">
+        <div class="panel-title">
+          <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
+          Skrip Asli
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn" onclick="pasteIn()"><span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg></span>Tempel</button>
+        <button class="btn" onclick="loadExample()"><span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>Contoh</button>
+        <button class="btn" onclick="document.getElementById('file').click()"><span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></span>Unggah</button>
+        <button class="btn" onclick="clearIn()"><span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>Bersihkan</button>
+        <input type="file" id="file" accept=".lua,.txt,.luau" style="display:none" onchange="onFile(event)">
+      </div>
+
+      <div class="editor">
+        <textarea id="input" spellcheck="false" placeholder="Tempel kode Lua / Luau di sini…" oninput="updateCount()"></textarea>
+      </div>
+      <div class="meta">
+        <span class="count" id="inCount">0 karakter · 0 baris</span>
+      </div>
+
+      <div class="options">
+        <label class="switch">
+          <span class="switch-info">
+            <span class="switch-title">Enkripsi string</span>
+            <span class="switch-desc">Semua teks diacak &amp; dibongkar saat runtime</span>
+          </span>
+          <input type="checkbox" id="opt-str" class="sr" checked>
+          <span class="track" aria-hidden="true"></span>
+        </label>
+        <label class="switch">
+          <span class="switch-info">
+            <span class="switch-title">Acak angka</span>
+            <span class="switch-desc">Angka diubah jadi rumus aritmatika setara</span>
+          </span>
+          <input type="checkbox" id="opt-num" class="sr" checked>
+          <span class="track" aria-hidden="true"></span>
+        </label>
+        <label class="switch">
+          <span class="switch-info">
+            <span class="switch-title">Ganti nama variabel <span class="mini">Uji dulu</span></span>
+            <span class="switch-desc">Variabel lokal → nama yang membingungkan</span>
+          </span>
+          <input type="checkbox" id="opt-rename" class="sr" checked>
+          <span class="track" aria-hidden="true"></span>
+        </label>
+        <label class="switch">
+          <span class="switch-info">
+            <span class="switch-title">Minify</span>
+            <span class="switch-desc">Hapus spasi &amp; komentar</span>
+          </span>
+          <input type="checkbox" id="opt-min" class="sr" checked>
+          <span class="track" aria-hidden="true"></span>
+        </label>
+      </div>
+
+      <button class="run" onclick="run()">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+        Proteksi Skrip
+      </button>
+    </section>
+
+    <!-- OUTPUT -->
+    <section class="panel anim d3">
+      <div class="panel-head">
+        <div class="panel-title">
+          <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+          Hasil Terproteksi
+        </div>
+        <span class="tag ok">Read-only</span>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn" onclick="copyOut()"><span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span>Salin</button>
+        <button class="btn" onclick="downloadOut()"><span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>Unduh .lua</button>
+        <button class="btn" onclick="run()"><span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>Acak Ulang</button>
+      </div>
+
+      <div class="editor out">
+        <textarea id="output" spellcheck="false" readonly placeholder="Hasil obfuscate muncul di sini…"></textarea>
+      </div>
+      <div class="stats" id="stats"></div>
+    </section>
+
+  </div>
+
+  <div class="note anim d3">
+    <div class="badge" aria-hidden="true">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+    </div>
+    <div>
+      <h3>Yang perlu kamu tahu</h3>
+      <ul>
+        <li>Tidak ada obfuscator yang 100% anti-bobol — semua kode yang jalan di perangkat orang lain pada akhirnya bisa dibaca. Tool ini <b>menaikkan kesulitan secara signifikan</b>, bukan menjamin anti-bobol.</li>
+        <li>Aman untuk <b>Roblox</b>: hasilnya Lua valid yang jalan langsung — tanpa <code>loadstring</code> yang dimatikan di client.</li>
+        <li><b>Selalu tes</b> hasilnya di dalam game dulu. Jika "Ganti nama variabel" bikin error pada anotasi tipe Luau yang rumit, matikan opsi itu — lapisan lain tetap jalan.</li>
+        <li>Proteksi sejati: taruh logika penting (duit, damage, data) di <b>server</b>. Obfuscate hanya pelengkap untuk skrip client.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>Berjalan sepenuhnya di browser • Bagikan link ini ke siapa saja</footer>
+</div>
+
+<div class="toast" id="toast"><span class="dot"></span><span id="toastMsg"></span></div>
+
+<script>
+// ============================================================
+//  Lua / Luau Obfuscator Engine (client-side, no loadstring)
+//  Transformasi: lexer -> enkripsi string -> obfuscate angka
+//                -> ganti nama variabel lokal -> minify
+// ============================================================
+
+(function (global) {
+  "use strict";
+
+  const KEYWORDS = new Set([
+    "and","break","do","else","elseif","end","false","for","function",
+    "goto","if","in","local","nil","not","or","repeat","return","then",
+    "true","until","while",
+    // Luau contextual-ish (perlakukan sbg kata kunci utk aman)
+    "continue","export","type"
+  ]);
+
+  // Nama global yang TIDAK boleh diganti namanya
+  const PROTECTED = new Set([
+    "_G","_ENV","self","string","table","math","os","io","coroutine",
+    "bit32","utf8","pcall","xpcall","error","assert","print","warn",
+    "select","type","typeof","tostring","tonumber","pairs","ipairs",
+    "next","rawget","rawset","rawequal","rawlen","setmetatable","getmetatable",
+    "unpack","require","loadstring","load","collectgarbage","newproxy",
+    "tick","wait","spawn","delay","game","workspace","script","shared",
+    "Enum","Instance","Vector2","Vector3","CFrame","Color3","UDim","UDim2",
+    "task","Ray","Region3","BrickColor","TweenInfo","NumberRange","Random",
+    "DateTime","PhysicalProperties","ColorSequence","NumberSequence","Rect",
+    "Font","delay","elapsedTime","time","_VERSION","gcinfo"
+  ]);
+
+  // ---------- util escape ----------
+  function isDigit(c){ return c>="0"&&c<="9"; }
+  function isHex(c){ return /[0-9a-fA-F]/.test(c); }
+  function isAlpha(c){ return /[A-Za-z_]/.test(c); }
+  function isAlnum(c){ return /[A-Za-z0-9_]/.test(c); }
+  function isWordChar(c){ return /[A-Za-z0-9_]/.test(c); }
+
+  // ---------- long bracket helper ----------
+  // src[pos] harus '['. Mengembalikan level (jumlah '=') jika pola [=*[ cocok, else -1
+  function longBracketLevel(src, pos){
+    if(src[pos] !== "[") return -1;
+    let j = pos+1, lvl = 0;
+    while(src[j] === "="){ lvl++; j++; }
+    if(src[j] === "[") return lvl;
+    return -1;
+  }
+  // cari akhir long bracket mulai dari pos (pos='['). return index SETELAH penutup
+  function findLongEnd(src, pos, lvl){
+    const close = "]" + "=".repeat(lvl) + "]";
+    const start = pos + lvl + 2;
+    const idx = src.indexOf(close, start);
+    if(idx < 0) return src.length; // unterminated -> ke EOF
+    return idx + close.length;
+  }
+  function longInner(src, pos, lvl){
+    const start = pos + lvl + 2;
+    const close = "]" + "=".repeat(lvl) + "]";
+    let idx = src.indexOf(close, start);
+    if(idx < 0) idx = src.length;
+    return src.slice(start, idx);
+  }
+
+  // ============================================================
+  //  LEXER
+  // ============================================================
+  function lex(src){
+    const toks = [];
+    let i = 0, n = src.length;
+    while(i < n){
+      const c = src[i];
+
+      // whitespace
+      if(/\s/.test(c)){
+        let j=i; while(j<n && /\s/.test(src[j])) j++;
+        toks.push({t:"ws", v:src.slice(i,j)}); i=j; continue;
+      }
+
+      // comment
+      if(c==="-" && src[i+1]==="-"){
+        const lvl = longBracketLevel(src, i+2);
+        if(lvl>=0){
+          const end = findLongEnd(src, i+2, lvl);
+          toks.push({t:"comment", v:src.slice(i,end)}); i=end; continue;
+        }
+        let k=i+2; while(k<n && src[k] !== "\n") k++;
+        toks.push({t:"comment", v:src.slice(i,k)}); i=k; continue;
+      }
+
+      // long string
+      if(c==="["){
+        const lvl = longBracketLevel(src, i);
+        if(lvl>=0){
+          const end = findLongEnd(src, i, lvl);
+          const inner = longInner(src, i, lvl);
+          toks.push({t:"string", v:src.slice(i,end), kind:"long", level:lvl, inner});
+          i=end; continue;
+        }
+      }
+
+      // short string
+      if(c==="\"" || c==="'"){
+        let j=i+1;
+        while(j<n){
+          if(src[j]==="\\"){ j+=2; continue; }
+          if(src[j]===c){ j++; break; }
+          if(src[j]==="\n"){ break; } // unterminated
+          j++;
+        }
+        toks.push({t:"string", v:src.slice(i,j), kind:"short", quote:c});
+        i=j; continue;
+      }
+
+      // number
+      if(isDigit(c) || (c==="." && isDigit(src[i+1]))){
+        let j=i;
+        const hex = src[j]==="0" && (src[j+1]==="x"||src[j+1]==="X");
+        const bin = src[j]==="0" && (src[j+1]==="b"||src[j+1]==="B");
+        if(hex||bin) j+=2;
+        while(j<n){
+          const d=src[j];
+          if(d==="_"){ j++; continue; }
+          if(hex ? isHex(d) : isDigit(d)){ j++; continue; }
+          if(d==="."){ j++; continue; }
+          const exp = hex ? "pP" : "eE";
+          if(exp.indexOf(d)>=0){ j++; if(src[j]==="+"||src[j]==="-") j++; continue; }
+          break;
+        }
+        toks.push({t:"num", v:src.slice(i,j)}); i=j; continue;
+      }
+
+      // name / keyword
+      if(isAlpha(c)){
+        let j=i+1; while(j<n && isAlnum(src[j])) j++;
+        const v = src.slice(i,j);
+        toks.push({t: KEYWORDS.has(v) ? "kw" : "name", v});
+        i=j; continue;
+      }
+
+      // operators (longest match)
+      const three = src.substr(i,3);
+      const two = src.substr(i,2);
+      if(["...","..=","//=",">>=","<<="].indexOf(three)>=0){
+        toks.push({t:"op", v:three}); i+=3; continue;
+      }
+      if(["..","::","==","~=","<=",">=","+=","-=","*=","/=","%=","^=","//","<<",">>"].indexOf(two)>=0){
+        toks.push({t:"op", v:two}); i+=2; continue;
+      }
+      toks.push({t:"op", v:c}); i+=1; continue;
+    }
+    return toks;
+  }
+
+  // ============================================================
+  //  DECODE STRING LITERAL -> bytes (array of 0..255)
+  // ============================================================
+  function decodeShort(v){
+    // v termasuk quote di depan & belakang
+    const q = v[0];
+    let s = v.slice(1, v[v.length-1]===q ? v.length-1 : v.length);
+    const out = [];
+    for(let i=0;i<s.length;i++){
+      let c = s[i];
+      if(c!=="\\"){ pushUtf8(out, s.codePointAt(i)); if(s.codePointAt(i)>0xFFFF) i++; continue; }
+      // escape
+      const e = s[i+1];
+      if(e===undefined) break;
+      if(e==="\n"){ out.push(10); i+=1; continue; }
+      if(e==="\r"){ out.push(10); if(s[i+2]==="\n") i+=1; i+=1; continue; }
+      if(e==="z"){ // skip whitespace
+        let j=i+2; while(j<s.length && /\s/.test(s[j])) j++; i=j-1; continue;
+      }
+      if(e==="x"){
+        const h = s.substr(i+2,2); out.push(parseInt(h,16)&255); i+=3; continue;
+      }
+      if(e==="u" && s[i+2]==="{"){
+        let j=i+3, hx=""; while(j<s.length && s[j]!=="}"){ hx+=s[j]; j++; }
+        pushUtf8(out, parseInt(hx,16)); i=j; continue;
+      }
+      if(isDigit(e)){
+        let d=e, j=i+2, cnt=1;
+        while(cnt<3 && isDigit(s[j])){ d+=s[j]; j++; cnt++; }
+        out.push(parseInt(d,10)&255); i=j-1; continue;
+      }
+      const map={a:7,b:8,f:12,n:10,r:13,t:9,v:11,"\\":92,"\"":34,"'":39};
+      if(map[e]!==undefined){ out.push(map[e]); i+=1; continue; }
+      // unknown escape -> keep char literally
+      pushUtf8(out, e.codePointAt(0)); i+=1; continue;
+    }
+    return out;
+  }
+  function pushUtf8(out, cp){
+    if(cp<0x80){ out.push(cp); }
+    else if(cp<0x800){ out.push(0xC0|(cp>>6),0x80|(cp&0x3F)); }
+    else if(cp<0x10000){ out.push(0xE0|(cp>>12),0x80|((cp>>6)&0x3F),0x80|(cp&0x3F)); }
+    else { out.push(0xF0|(cp>>18),0x80|((cp>>12)&0x3F),0x80|((cp>>6)&0x3F),0x80|(cp&0x3F)); }
+  }
+  function decodeLong(inner){
+    // long string: buang satu newline di awal (semantik Lua)
+    let s = inner;
+    if(s[0]==="\r" && s[1]==="\n") s=s.slice(2);
+    else if(s[0]==="\n"||s[0]==="\r") s=s.slice(1);
+    const out=[];
+    for(let i=0;i<s.length;i++){ pushUtf8(out, s.codePointAt(i)); if(s.codePointAt(i)>0xFFFF) i++; }
+    return out;
+  }
+
+  // ============================================================
+  //  RANDOM NAME GENERATOR
+  // ============================================================
+  function makeRng(seed){
+    let s = seed>>>0 || 0x9e3779b9;
+    return function(){ s^=s<<13; s^=s>>>17; s^=s<<5; s>>>=0; return s/4294967296; };
+  }
+  function nameGen(rng, prefix){
+    const chars = "Il1";               // bikin mirip biar susah dibaca
+    const used = new Set();
+    let len = 6;
+    return function(){
+      let name;
+      do{
+        name = prefix;
+        for(let k=0;k<len;k++) name += chars[Math.floor(rng()*chars.length)];
+        if(used.size > Math.pow(chars.length,len)*0.6) len++;
+      } while(used.has(name));
+      used.add(name);
+      return name;
+    };
+  }
+
+  // ============================================================
+  //  TRANSFORM
+  // ============================================================
+  function obfuscate(src, opts){
+    opts = opts || {};
+    const encStrings = opts.encryptStrings !== false;
+    const obfNums    = opts.obfuscateNumbers !== false;
+    const renameVars = opts.renameLocals !== false;
+    const minify     = opts.minify !== false;
+    const header     = opts.header !== false;
+
+    const seed = (opts.seed|0) || Math.floor(Math.random()*2147483647)+1;
+    const rng = makeRng(seed);
+
+    let toks = lex(src);
+
+    // nama fungsi/var internal yang kita sisipkan
+    const genI = nameGen(rng, "_");
+    const V = encStrings ? genI() : null;   // decoder string
+    const Vs = encStrings ? genI() : null;  // param s
+    const Vr = encStrings ? genI() : null;  // result table
+    const Vi = encStrings ? genI() : null;  // loop i
+    const BASE = Math.floor(rng()*200)+10;
+    const STEP = Math.floor(rng()*13)+3;
+
+    // ---- 1. kumpulkan nama lokal untuk rename ----
+    let renameMap = null;
+    if(renameVars){
+      renameMap = buildRenameMap(toks, rng);
+    }
+
+    // ---- 2. iterasi token, bangun output ----
+    const out = [];
+    const sig = []; // index token non-ws/comment utk analisis konteks
+    for(let k=0;k<toks.length;k++) if(toks[k].t!=="ws"&&toks[k].t!=="comment") sig.push(k);
+
+    // peta index token -> apakah dia "key" di table constructor {x=...}
+    const tableKey = renameVars ? markTableKeys(toks) : null;
+    const fieldAfterDot = renameVars ? markFields(toks) : null;
+
+    for(let k=0;k<toks.length;k++){
+      const tk = toks[k];
+
+      if(tk.t==="ws"){ if(!minify) out.push(tk.v); else out.push(" "); continue; }
+      if(tk.t==="comment"){ if(!minify) out.push(tk.v); /* minify: buang */ continue; }
+
+      if(tk.t==="string" && encStrings){
+        const bytes = tk.kind==="long" ? decodeLong(tk.inner) : decodeShort(tk.v);
+        out.push(V + "(" + encodeBytes(bytes, BASE, STEP) + ")");
+        continue;
+      }
+
+      if(tk.t==="num" && obfNums){
+        const nn = obfNumber(tk.v, rng);
+        out.push(nn);
+        continue;
+      }
+
+      if(tk.t==="name" && renameVars){
+        if(!fieldAfterDot[k] && !tableKey[k] && renameMap.has(tk.v)){
+          out.push(renameMap.get(tk.v));
+          continue;
+        }
+        out.push(tk.v);
+        continue;
+      }
+
+      out.push(tk.v);
+    }
+
+    // ---- 3. join dgn spasi aman jika minify ----
+    let body;
+    if(minify){
+      body = smartJoin(out);
+    } else {
+      body = out.join("");
+    }
+
+    // ---- 4. prepend decoder string ----
+    let prefix = "";
+    if(encStrings){
+      prefix =
+        "local " + V + "=function(" + Vs + ")local " + Vr + "={}for " + Vi +
+        "=1,#" + Vs + " do " + Vr + "[" + Vi + "]=string.char(((string.byte(" +
+        Vs + "," + Vi + ")-(" + BASE + "+" + Vi + "*" + STEP + "))%256))end return table.concat(" +
+        Vr + ")end ";
+    }
+
+    let result = prefix + body;
+
+    if(header){
+      result = "--[[ Diproteksi oleh Lua Obfuscator (berjalan di browser) ]]\n" + result;
+    }
+
+    return { code: result, seed, stats: {
+      inputLen: src.length,
+      outputLen: result.length,
+      tokens: toks.length,
+      strings: toks.filter(t=>t.t==="string").length,
+      renamed: renameMap ? renameMap.size : 0
+    }};
+  }
+
+  // ---------- encode bytes -> lua string literal ----------
+  function encodeBytes(bytes, BASE, STEP){
+    let s = "\"";
+    for(let i=0;i<bytes.length;i++){
+      const enc = (bytes[i] + (BASE + (i+1)*STEP)) % 256;
+      s += "\\" + String(enc).padStart(3,"0");
+    }
+    s += "\"";
+    return s;
+  }
+
+  // ---------- number obfuscation ----------
+  function obfNumber(v, rng){
+    const clean = v.replace(/_/g,"");
+    if(!/^\d+$/.test(clean)) return v;          // hanya integer desimal murni
+    const val = parseInt(clean,10);
+    if(!isFinite(val) || val > 2000000000) return v;
+    const mode = Math.floor(rng()*3);
+    if(mode===0){
+      const b = Math.floor(rng()*900)+1;
+      return "(" + (val+b) + "-" + b + ")";
+    } else if(mode===1){
+      const b = Math.floor(rng()*500)+1;
+      return "(" + (val-b) + "+" + b + ")";
+    } else {
+      const b = Math.floor(rng()*50)+2;
+      const q = Math.floor(val/b), r = val - q*b;
+      return "(" + b + "*" + q + "+" + r + ")";
+    }
+  }
+
+  // ---------- rename map: kumpulkan nama lokal ----------
+  function buildRenameMap(toks, rng){
+    const gen = nameGen(rng, "v");
+    const locals = new Set();
+    const sig = [];
+    for(let k=0;k<toks.length;k++) if(toks[k].t!=="ws"&&toks[k].t!=="comment") sig.push(k);
+
+    function nextSig(p){ return p+1<sig.length ? toks[sig[p+1]] : null; }
+    function prevSig(p){ return p-1>=0 ? toks[sig[p-1]] : null; }
+
+    for(let p=0;p<sig.length;p++){
+      const tk = toks[sig[p]];
+      // local a,b,c
+      if(tk.t==="kw" && tk.v==="local"){
+        let q=p+1;
+        // local function name  -> name itu lokal juga
+        if(toks[sig[q]] && toks[sig[q]].t==="kw" && toks[sig[q]].v==="function"){
+          q++;
+          if(toks[sig[q]] && toks[sig[q]].t==="name"){ locals.add(toks[sig[q]].v); }
+          continue;
+        }
+        while(q<sig.length){
+          const t2 = toks[sig[q]];
+          if(t2.t==="name"){ locals.add(t2.v); q++;
+            const sep = toks[sig[q]];
+            if(sep && sep.t==="op" && sep.v===","){ q++; continue; }
+          }
+          break;
+        }
+        continue;
+      }
+      // function ...(params) / function(params) -> params lokal
+      if(tk.t==="kw" && tk.v==="function"){
+        // cari '(' berikutnya
+        let q=p+1;
+        while(q<sig.length && !(toks[sig[q]].t==="op" && toks[sig[q]].v==="(")) q++;
+        if(q<sig.length){
+          q++; // masuk param
+          while(q<sig.length){
+            const t2=toks[sig[q]];
+            if(t2.t==="op" && t2.v===")") break;
+            if(t2.t==="name"){ locals.add(t2.v); }
+            if(t2.t==="op" && t2.v==="..."){ /* vararg */ }
+            q++;
+          }
+        }
+        continue;
+      }
+      // for i, v in / for i=...
+      if(tk.t==="kw" && tk.v==="for"){
+        let q=p+1;
+        while(q<sig.length){
+          const t2=toks[sig[q]];
+          if(t2.t==="name"){ locals.add(t2.v); q++;
+            const sep=toks[sig[q]];
+            if(sep && sep.t==="op" && sep.v===","){ q++; continue; }
+            break;
+          }
+          break;
+        }
+        continue;
+      }
+    }
+
+    const map = new Map();
+    for(const nm of locals){
+      if(PROTECTED.has(nm)) continue;
+      if(KEYWORDS.has(nm)) continue;
+      map.set(nm, gen());
+    }
+    return map;
+  }
+
+  // tandai token name yang merupakan field (didahului . atau :)
+  function markFields(toks){
+    const flag = {};
+    let prev=null;
+    for(let k=0;k<toks.length;k++){
+      const tk=toks[k];
+      if(tk.t==="ws"||tk.t==="comment") continue;
+      if(tk.t==="name" && prev && prev.t==="op" && (prev.v==="."||prev.v===":")){
+        flag[k]=true;
+      }
+      prev=tk;
+    }
+    return flag;
+  }
+
+  // tandai token name yang merupakan KEY di table constructor { name = ... }
+  function markTableKeys(toks){
+    const flag = {};
+    // lacak stack kurung: '{' vs '(' vs '['
+    const stack = [];
+    const sig=[];
+    for(let k=0;k<toks.length;k++) if(toks[k].t!=="ws"&&toks[k].t!=="comment") sig.push(k);
+    for(let p=0;p<sig.length;p++){
+      const k=sig[p];
+      const tk=toks[k];
+      if(tk.t==="op" && (tk.v==="{"||tk.v==="("||tk.v==="[")){ stack.push(tk.v); continue; }
+      if(tk.t==="op" && (tk.v==="}"||tk.v===")"||tk.v==="]")){ stack.pop(); continue; }
+      if(tk.t==="name" && stack[stack.length-1]==="{"){
+        // name '=' (bukan '==') dan didahului '{' atau ','
+        const nx = p+1<sig.length ? toks[sig[p+1]] : null;
+        const pv = p-1>=0 ? toks[sig[p-1]] : null;
+        const isAssign = nx && nx.t==="op" && nx.v==="=";
+        const startOk = pv && pv.t==="op" && (pv.v==="{"||pv.v===",");
+        if(isAssign && startOk){ flag[k]=true; }
+      }
+    }
+    return flag;
+  }
+
+  // ---------- smart join (minify, spasi hanya saat perlu) ----------
+  function smartJoin(parts){
+    // buang bagian kosong & spasi berlebih
+    const cleaned = [];
+    for(const p of parts){
+      if(p==="") continue;
+      if(/^\s+$/.test(p)){ continue; } // spasi dari ws dihapus, kita atur ulang
+      cleaned.push(p);
+    }
+    let res = "";
+    for(let i=0;i<cleaned.length;i++){
+      const cur = cleaned[i];
+      if(i===0){ res = cur; continue; }
+      if(needSpace(res[res.length-1], cur[0], res, cur)){
+        res += " ";
+      }
+      res += cur;
+    }
+    return res;
+  }
+  function needSpace(al, bf){
+    const w = /[A-Za-z0-9_]/;
+    if(w.test(al) && w.test(bf)) return true;
+    const pair = al+bf;
+    const danger = new Set(["--","..","::","[[","[=","==","~=","<=",">=","//","<<",">>",">=","..","=="]);
+    if(danger.has(pair)) return true;
+    if(al==="." && bf===".") return true;
+    if(/[0-9]/.test(al) && bf===".") return true;
+    if(al==="." && /[0-9]/.test(bf)) return true;
+    return false;
+  }
+
+  // export
+  const API = { obfuscate, lex };
+  if(typeof module!=="undefined" && module.exports) module.exports = API;
+  global.LuaObf = API;
+
+})(typeof window!=="undefined" ? window : globalThis);
+
+</script>
+<script>
+  const $ = id => document.getElementById(id);
+  function toast(msg){ const t=$("toast"); $("toastMsg").textContent=msg; t.classList.add("show"); clearTimeout(window.__tt); window.__tt=setTimeout(()=>t.classList.remove("show"),1700); }
+  function updateCount(){ const v=$("input").value; $("inCount").textContent = v.length.toLocaleString("id")+" karakter · "+(v?v.split("\n").length:0).toLocaleString("id")+" baris"; }
+
+  const EXAMPLE = `-- Contoh skrip Roblox
+local Players = game:GetService("Players")
+local MAX_HP = 100
+
+local function heal(player, amount)
+    local char = player.Character
+    if not char then return end
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        hum.Health = math.min(hum.Health + amount, MAX_HP)
+        print(player.Name .. " disembuhkan sebesar " .. amount)
+    end
+end
+
+Players.PlayerAdded:Connect(function(plr)
+    local data = { coins = 0, level = 1, name = plr.Name }
+    for i = 1, 3 do
+        data.coins = data.coins + 50
+    end
+    heal(plr, 25)
+end)`;
+
+  function loadExample(){ $("input").value = EXAMPLE; updateCount(); toast("Contoh dimuat"); }
+  function clearIn(){ $("input").value=""; $("output").value=""; $("stats").textContent=""; updateCount(); }
+  async function pasteIn(){ try{ $("input").value = await navigator.clipboard.readText(); updateCount(); toast("Ditempel"); }catch(e){ toast("Izinkan akses clipboard / tempel manual"); } }
+  function onFile(e){ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ $("input").value=r.result; updateCount(); toast("File dimuat: "+f.name); }; r.readAsText(f); }
+
+  function run(){
+    const src = $("input").value;
+    if(!src.trim()){ toast("Tempel skrip dulu ya"); return; }
+    const opts = {
+      encryptStrings: $("opt-str").checked,
+      obfuscateNumbers: $("opt-num").checked,
+      renameLocals: $("opt-rename").checked,
+      minify: $("opt-min").checked,
+      header: true
+    };
+    try{
+      const t0 = performance.now();
+      const r = LuaObf.obfuscate(src, opts);
+      const ms = Math.max(1, Math.round(performance.now()-t0));
+      $("output").value = r.code;
+      const s = r.stats;
+      $("stats").innerHTML =
+        `Masuk <b>${s.inputLen.toLocaleString("id")}</b> &nbsp;·&nbsp; `+
+        `Keluar <b>${s.outputLen.toLocaleString("id")}</b> &nbsp;·&nbsp; `+
+        `String dienkripsi <b>${s.strings}</b> &nbsp;·&nbsp; `+
+        `Variabel diganti <b>${s.renamed}</b> &nbsp;·&nbsp; `+
+        `<b>${ms} ms</b>`;
+      toast("Selesai diproteksi");
+    }catch(err){
+      $("output").value = "-- Terjadi error saat obfuscate:\n-- "+err.message+"\n-- Coba matikan 'Ganti nama variabel' lalu ulangi.";
+      $("stats").innerHTML = `<span class="err">Error: ${err.message}</span>`;
+    }
+  }
+
+  async function copyOut(){ const v=$("output").value; if(!v){toast("Belum ada hasil");return;} try{ await navigator.clipboard.writeText(v); toast("Hasil disalin"); }catch(e){ $("output").select(); document.execCommand("copy"); toast("Disalin"); } }
+  async function downloadOut(){
+    const v=$("output").value; if(!v){toast("Belum ada hasil");return;}
+    try{
+      const dl = (window.claude && window.claude.use) ? await window.claude.use("downloads") : null;
+      if(dl){ await dl.save({filename:"protected.lua", data:v}); toast("Diunduh: protected.lua"); return; }
+    }catch(e){}
+    try{
+      const b=new Blob([v],{type:"text/plain"}); const a=document.createElement("a");
+      a.href=URL.createObjectURL(b); a.download="protected.lua"; a.click(); URL.revokeObjectURL(a.href);
+      toast("Diunduh: protected.lua");
+    }catch(e){ toast("Unduhan tak didukung di sini — pakai tombol Salin"); }
+  }
+
+  updateCount();
+</script>
+</body>
+</html>
